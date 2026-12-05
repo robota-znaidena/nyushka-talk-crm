@@ -135,14 +135,14 @@ display:none;z-index:10}
   <h2>НЮШКА РЕЛИЗ</h2>
   <p>TALK CRM · Вход в аккаунт</p>
   <form id="authForm">
-   <div class="field"><input id="email" type="email" placeholder="Email" required></div>
-   <div class="field"><input id="password" type="password" placeholder="Пароль" required></div>
-   <button class="btn full">Войти</button>
+   <div class="field"><input id="email" type="email" placeholder="Email" required autocomplete="username"></div>
+   <div class="field"><input id="password" type="password" placeholder="Пароль" required autocomplete="current-password"></div>
+   <button class="btn full" id="loginButton" type="submit">Войти</button>
   </form>
-  <button class="btn secondary full" id="reset" style="margin-top:10px">
+  <button class="btn secondary full" id="reset" style="margin-top:10px" type="button">
    Восстановить пароль
   </button>
-  <p id="authStatus"></p>
+  <p id="authStatus" role="status" aria-live="polite"></p>
  </div>
 </div>
 
@@ -295,266 +295,613 @@ display:none;z-index:10}
 <div id="toast"></div>
 
 <script>
+"use strict";
+
 const URL="https://hrifijpwkprxczsgmboz.supabase.co";
 const KEY="sb_publishable_jLfiVRjJV5OAM2pkzA-D_Q_WfPuhPmv";
-const db=window.supabase.createClient(URL,KEY);
+
 const $=id=>document.getElementById(id);
+
+let db=null;
+let user=null,chats=[],selected=null,filter="all",profile={},botSettings={};
+let entering=false;
+let toastTimer=null;
+
+function authMessage(message){
+ $("authStatus").textContent=message;
+}
+
+function toast(text){
+ $("toast").textContent=text;
+ $("toast").style.display="block";
+ clearTimeout(toastTimer);
+ toastTimer=setTimeout(()=>$("toast").style.display="none",2800);
+}
+
 const escapeHTML=s=>String(s??"").replace(/[&<>"']/g,c=>({
  "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
 }[c]));
-let user=null,chats=[],selected=null,filter="all",profile={},botSettings={};
 
-function toast(text){
- $("toast").textContent=text;$("toast").style.display="block";
- setTimeout(()=>$("toast").style.display="none",2800);
+function showLogin(){
+ $("auth").style.display="grid";
+ $("app").style.display="none";
 }
+
 async function init(){
- const {data:{session}}=await db.auth.getSession();
- if(session) await enter(session.user);
-}
-$("authForm").onsubmit=async e=>{
- e.preventDefault();$("authStatus").textContent="Входим...";
- const {data,error}=await db.auth.signInWithPassword({
-  email:$("email").value.trim(),password:$("password").value
- });
- if(error){$("authStatus").textContent=error.message;return}
- await enter(data.user);
-};
-$("reset").onclick=async()=>{
- const email=$("email").value.trim();
- if(!email){$("authStatus").textContent="Укажи email.";return}
- const {error}=await db.auth.resetPasswordForEmail(email,{
-  redirectTo:location.origin+location.pathname
- });
- $("authStatus").textContent=error?error.message:"Проверь почту.";
-};
-$("logout").onclick=async()=>{await db.auth.signOut();location.reload()};
+ try{
+  if(!window.supabase){
+   authMessage("Не удалось загрузить Supabase. Обнови страницу.");
+   return;
+  }
 
-async function enter(u){
- user=u;$("auth").style.display="none";$("app").style.display="grid";
- $("accountEmail").textContent=u.email;
- await loadProfile();await loadBot();await loadChats();
+  db=window.supabase.createClient(URL,KEY,{
+   auth:{
+    persistSession:true,
+    autoRefreshToken:true,
+    detectSessionInUrl:true,
+    flowType:"pkce"
+   }
+  });
+
+  const {data,error}=await db.auth.getSession();
+  if(error)throw error;
+
+  if(data.session?.user){
+   await enter(data.session.user);
+  }else{
+   showLogin();
+   authMessage("");
+  }
+ }catch(error){
+  showLogin();
+  authMessage("Ошибка подключения: "+(error.message||String(error)));
+ }
 }
+
+/* ВХОД В СУЩЕСТВУЮЩИЙ АККАУНТ */
+$("authForm").addEventListener("submit",async e=>{
+ e.preventDefault();
+
+ if(!db){
+  authMessage("Сервис авторизации ещё не загрузился. Обнови страницу.");
+  return;
+ }
+
+ const email=$("email").value.trim();
+ const password=$("password").value;
+ const button=$("loginButton");
+
+ if(!email||!password){
+  authMessage("Введи email и пароль.");
+  return;
+ }
+
+ button.disabled=true;
+ button.textContent="Входим...";
+ authMessage("Проверяем данные аккаунта...");
+
+ try{
+  const {data,error}=await db.auth.signInWithPassword({
+   email,
+   password
+  });
+
+  if(error)throw error;
+  if(!data.user)throw new Error("Supabase не вернул данные пользователя.");
+
+  await enter(data.user);
+ }catch(error){
+  authMessage("Не удалось войти: "+(error.message||String(error)));
+ }finally{
+  button.disabled=false;
+  button.textContent="Войти";
+ }
+});
+
+/* ВОССТАНОВЛЕНИЕ ПАРОЛЯ */
+$("reset").addEventListener("click",async()=>{
+ if(!db){
+  authMessage("Сервис авторизации ещё не загрузился. Обнови страницу.");
+  return;
+ }
+
+ const email=$("email").value.trim();
+ const button=$("reset");
+
+ if(!email){
+  authMessage("Сначала введи email своего аккаунта.");
+  $("email").focus();
+  return;
+ }
+
+ button.disabled=true;
+ authMessage("Отправляем письмо для восстановления...");
+
+ try{
+  const {error}=await db.auth.resetPasswordForEmail(email,{
+   redirectTo:location.origin+location.pathname
+  });
+
+  if(error)throw error;
+
+  authMessage("Если адрес зарегистрирован, письмо для восстановления отправлено. Проверь входящие и папку «Спам».");
+ }catch(error){
+  authMessage("Ошибка восстановления: "+(error.message||String(error)));
+ }finally{
+  button.disabled=false;
+ }
+});
+
+/* ВЫХОД */
+$("logout").onclick=async()=>{
+ try{
+  if(db)await db.auth.signOut();
+ }catch(error){
+  toast("Ошибка выхода: "+error.message);
+ }
+ user=null;
+ selected=null;
+ location.reload();
+};
+
+/* ВХОД В CRM ПОСЛЕ УСПЕШНОЙ АВТОРИЗАЦИИ */
+async function enter(u){
+ if(entering)return;
+ entering=true;
+
+ try{
+  user=u;
+  $("auth").style.display="none";
+  $("app").style.display="grid";
+  $("accountEmail").textContent=u.email||"";
+
+  await loadProfile();
+  await loadBot();
+  await loadChats();
+ }catch(error){
+  console.error("CRM initialization:",error);
+  toast("Аккаунт авторизован, но часть данных CRM не загрузилась: "+error.message);
+ }finally{
+  entering=false;
+ }
+}
+
+/* ОБРАБОТКА ССЫЛКИ ВОССТАНОВЛЕНИЯ */
+dbReadyRecovery();
+
+function dbReadyRecovery(){
+ // Слушатель устанавливается после создания Supabase-клиента в init().
+}
+
+/* ПРОФИЛЬ */
 async function loadProfile(){
- const {data}=await db.from("crm_settings")
- .select("setting_value").eq("user_id",user.id)
- .eq("setting_key","profile").maybeSingle();
+ const {data,error}=await db.from("crm_settings")
+  .select("setting_value")
+  .eq("user_id",user.id)
+  .eq("setting_key","profile")
+  .maybeSingle();
+
+ if(error)console.warn("Profile load:",error.message);
+
  profile=data?.setting_value||{};
+
  $("myName").value=profile.name||"";
  $("myBirth").value=profile.birth||"";
  $("myBio").value=profile.bio||"";
  showMyProfile();
 }
+
 function showMyProfile(){
  $("myNamePreview").textContent=profile.name||"Мой профиль";
  $("myAvatar").innerHTML=profile.photo?
- '<img src="'+escapeHTML(profile.photo)+'">':
- escapeHTML((profile.name||"?").slice(0,1).toUpperCase());
+  '<img src="'+escapeHTML(profile.photo)+'">':
+  escapeHTML((profile.name||"?").slice(0,1).toUpperCase());
 }
+
 $("saveProfile").onclick=async()=>{
  const file=$("photo").files[0];
  let photo=profile.photo||null;
+
  if(file){
-  if(file.size>2*1024*1024){toast("Фото должно быть меньше 2 МБ");return}
+  if(file.size>2*1024*1024){
+   toast("Фото должно быть меньше 2 МБ");
+   return;
+  }
+
   photo=await new Promise((resolve,reject)=>{
    const reader=new FileReader();
    reader.onload=()=>resolve(reader.result);
-   reader.onerror=reject;reader.readAsDataURL(file);
+   reader.onerror=reject;
+   reader.readAsDataURL(file);
   });
  }
+
  profile={
   name:$("myName").value.trim(),
   birth:$("myBirth").value,
   bio:$("myBio").value.trim(),
   photo
  };
+
  const {error}=await db.from("crm_settings").upsert({
-  user_id:user.id,setting_key:"profile",setting_value:profile,
+  user_id:user.id,
+  setting_key:"profile",
+  setting_value:profile,
   updated_at:new Date().toISOString()
  },{onConflict:"user_id,setting_key"});
- if(error){toast(error.message);return}
- showMyProfile();toast("Профиль сохранён");
+
+ if(error){
+  toast(error.message);
+  return;
+ }
+
+ showMyProfile();
+ toast("Профиль сохранён");
 };
+
+/* НАСТРОЙКИ БОТА */
 async function loadBot(){
- const {data}=await db.from("crm_settings")
- .select("setting_value").eq("user_id",user.id)
- .eq("setting_key","bot").maybeSingle();
+ const {data,error}=await db.from("crm_settings")
+  .select("setting_value")
+  .eq("user_id",user.id)
+  .eq("setting_key","bot")
+  .maybeSingle();
+
+ if(error)console.warn("Bot settings load:",error.message);
+
  botSettings=data?.setting_value||{};
+
  $("botName").value=botSettings.name||"TALK Assistant";
  $("botDescription").value=botSettings.description||"Автоматизированный помощник";
  $("botScenario").value=botSettings.scenario||"";
- $("premiumStatus").textContent=botSettings.premium?"Premium CRM активирован":"Обычный аккаунт CRM";
+ $("premiumStatus").textContent=botSettings.premium?
+  "Premium CRM активирован":"Обычный аккаунт CRM";
 }
+
 async function saveSetting(key,value){
  const {error}=await db.from("crm_settings").upsert({
-  user_id:user.id,setting_key:key,setting_value:value,
+  user_id:user.id,
+  setting_key:key,
+  setting_value:value,
   updated_at:new Date().toISOString()
  },{onConflict:"user_id,setting_key"});
+
  if(error)throw error;
 }
+
 $("saveBot").onclick=async()=>{
  try{
-  botSettings={...botSettings,name:$("botName").value,
-   description:$("botDescription").value};
-  await saveSetting("bot",botSettings);toast("Профиль бота сохранён");
- }catch(e){toast(e.message)}
+  botSettings={
+   ...botSettings,
+   name:$("botName").value,
+   description:$("botDescription").value
+  };
+  await saveSetting("bot",botSettings);
+  toast("Профиль бота сохранён");
+ }catch(e){
+  toast(e.message);
+ }
 };
+
 $("saveScenario").onclick=async()=>{
  try{
   botSettings={...botSettings,scenario:$("botScenario").value};
-  await saveSetting("bot",botSettings);toast("Сценарий сохранён");
- }catch(e){toast(e.message)}
+  await saveSetting("bot",botSettings);
+  toast("Сценарий сохранён");
+ }catch(e){
+  toast(e.message);
+ }
 };
+
 $("premiumEnable").onclick=async()=>{
  try{
   botSettings={...botSettings,premium:true};
   await saveSetting("bot",botSettings);
   $("premiumStatus").textContent="Premium CRM активирован";
   toast("Premium CRM включён");
- }catch(e){toast(e.message)}
+ }catch(e){
+  toast(e.message);
+ }
 };
 
+/* ДИАЛОГИ */
 async function loadChats(){
  const {data,error}=await db.from("telegram_chats")
- .select("*").order("last_message_at",{ascending:false});
- if(error){$("dialogs").innerHTML='<p>'+escapeHTML(error.message)+'</p>';return}
- chats=data||[];renderChats();
+  .select("*")
+  .order("last_message_at",{ascending:false});
+
+ if(error){
+  $("dialogs").innerHTML='<p>'+escapeHTML(error.message)+'</p>';
+  return;
+ }
+
+ chats=data||[];
+ renderChats();
 }
+
 function renderChats(){
  const q=$("search").value.trim().toLowerCase();
+
  const arr=chats.filter(c=>{
-  const text=[c.display_name,c.telegram_username,c.phone,c.last_message_text].join(" ").toLowerCase();
+  const text=[
+   c.display_name,
+   c.telegram_username,
+   c.phone,
+   c.last_message_text
+  ].join(" ").toLowerCase();
+
   return text.includes(q)&&(filter==="all"||Number(c.unread_count)>0);
  });
+
  $("dialogs").innerHTML=arr.map(c=>`
- <div class="dialog ${selected?.id===c.id?'active':''}" data-id="${escapeHTML(c.id)}">
-  <div class="avatar">${escapeHTML((c.display_name||"?").slice(0,1).toUpperCase())}</div>
-  <div class="dialogdata">
-   <div class="dialogname"><span>${escapeHTML(c.display_name||"Без имени")}</span>
-   ${c.unread_count?'<span class="badge">'+escapeHTML(c.unread_count)+'</span>':''}</div>
-   <div class="dialogpreview">${escapeHTML(c.last_message_text||c.telegram_username||"Нет сообщений")}</div>
+  <div class="dialog ${selected?.id===c.id?'active':''}" data-id="${escapeHTML(c.id)}">
+   <div class="avatar">${escapeHTML((c.display_name||"?").slice(0,1).toUpperCase())}</div>
+   <div class="dialogdata">
+    <div class="dialogname">
+     <span>${escapeHTML(c.display_name||"Без имени")}</span>
+     ${c.unread_count?'<span class="badge">'+escapeHTML(c.unread_count)+'</span>':''}
+    </div>
+    <div class="dialogpreview">${escapeHTML(c.last_message_text||c.telegram_username||"Нет сообщений")}</div>
+   </div>
   </div>
- </div>`).join("")||'<div style="padding:25px;color:#899ba9">Диалогов нет</div>';
- document.querySelectorAll(".dialog").forEach(el=>el.onclick=()=>selectChat(el.dataset.id));
+ `).join("")||'<div style="padding:25px;color:#899ba9">Диалогов нет</div>';
+
+ document.querySelectorAll(".dialog").forEach(el=>{
+  el.onclick=()=>selectChat(el.dataset.id);
+ });
 }
+
 $("search").oninput=renderChats;
+
 document.querySelectorAll(".filter").forEach(b=>b.onclick=()=>{
  filter=b.dataset.filter;
- document.querySelectorAll(".filter").forEach(x=>x.classList.toggle("active",x===b));
+ document.querySelectorAll(".filter").forEach(x=>
+  x.classList.toggle("active",x===b)
+ );
  renderChats();
 });
+
+/* ОТКРЫТИЕ ДИАЛОГА */
 async function selectChat(id){
- selected=chats.find(c=>c.id===id);if(!selected)return;
- $("welcome").style.display="none";$("chatview").style.display="flex";
+ selected=chats.find(c=>c.id===id);
+ if(!selected)return;
+
+ $("welcome").style.display="none";
+ $("chatview").style.display="flex";
  $("app").classList.add("chat-open");
  $("back").style.display="inline-block";
+
  $("chatName").textContent=selected.display_name||"Клиент";
- $("chatUsername").textContent=selected.telegram_username?"@"+selected.telegram_username:"Telegram";
+ $("chatUsername").textContent=selected.telegram_username?
+  "@"+selected.telegram_username:"Telegram";
+
  $("chatAvatar").textContent=(selected.display_name||"?").slice(0,1).toUpperCase();
  $("clientName").textContent=selected.display_name||"Клиент";
- $("clientUsername").textContent=selected.telegram_username?"@"+selected.telegram_username:"";
+ $("clientUsername").textContent=selected.telegram_username?
+  "@"+selected.telegram_username:"";
+
  $("clientEditName").value=selected.display_name||"";
  $("clientEditUsername").value=selected.telegram_username||"";
  $("clientEditPhone").value=selected.phone||"";
  $("clientNotes").value=selected.notes||"";
  $("clientAvatar").textContent=(selected.display_name||"?").slice(0,1).toUpperCase();
- $("message").disabled=false;$("send").disabled=false;
+
+ $("message").disabled=false;
+ $("send").disabled=false;
+
  await loadMessages();
 }
-$("back").onclick=()=>{$("app").classList.remove("chat-open")};
+
+$("back").onclick=()=>{
+ $("app").classList.remove("chat-open");
+};
+
+/* ИСТОРИЯ СООБЩЕНИЙ */
 async function loadMessages(){
- const {data,error}=await db.from("telegram_messages").select("*")
- .eq("chat_id",selected.id).order("created_at",{ascending:true});
- if(error){$("chatBody").textContent=error.message;return}
+ if(!selected)return;
+
+ const {data,error}=await db.from("telegram_messages")
+  .select("*")
+  .eq("chat_id",selected.id)
+  .order("created_at",{ascending:true});
+
+ if(error){
+  $("chatBody").textContent=error.message;
+  return;
+ }
+
  $("chatBody").innerHTML=(data||[]).map(m=>`
- <div class="msg ${m.direction==="outgoing"?"out":"in"}">
- ${escapeHTML(m.body)}
- <div class="msgtime">${new Date(m.created_at).toLocaleString()}</div>
- </div>`).join("")||'<div class="welcome">История сообщений пуста</div>';
+  <div class="msg ${m.direction==="outgoing"?"out":"in"}">
+   ${escapeHTML(m.body)}
+   <div class="msgtime">${new Date(m.created_at).toLocaleString()}</div>
+  </div>
+ `).join("")||'<div class="welcome">История сообщений пуста</div>';
+
  $("chatBody").scrollTop=$("chatBody").scrollHeight;
 }
+
+/* ОТПРАВКА СООБЩЕНИЙ */
 $("send").onclick=async()=>{
  if(!selected)return;
- const text=$("message").value.trim();if(!text)return;
+
+ const text=$("message").value.trim();
+ if(!text)return;
+
  const {data:{session}}=await db.auth.getSession();
+
+ if(!session){
+  toast("Сессия закончилась. Войди снова.");
+  showLogin();
+  return;
+ }
+
  $("send").disabled=true;
+
  try{
   const r=await fetch(URL+"/functions/v1/send-telegram",{
-   method:"POST",headers:{
+   method:"POST",
+   headers:{
     "Content-Type":"application/json",
     "Authorization":"Bearer "+session.access_token,
     "apikey":KEY
-   },body:JSON.stringify({chat_id:selected.id,text})
+   },
+   body:JSON.stringify({chat_id:selected.id,text})
   });
+
   const result=await r.json();
+
   if(!r.ok)throw Error(result.error||"Ошибка отправки");
-  $("message").value="";await loadMessages();await loadChats();
- }catch(e){toast("Telegram: "+e.message)}
- finally{$("send").disabled=false}
+
+  $("message").value="";
+  await loadMessages();
+  await loadChats();
+ }catch(e){
+  toast("Telegram: "+e.message);
+ }finally{
+  $("send").disabled=false;
+ }
 };
+
 $("message").onkeydown=e=>{
- if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("send").click()}
+ if(e.key==="Enter"&&!e.shiftKey){
+  e.preventDefault();
+  $("send").click();
+ }
 };
-$("reload").onclick=async()=>{await loadChats();if(selected)await loadMessages()};
-$("profileToggle").onclick=()=>$("rightPanel").classList.toggle("open");
+
+$("reload").onclick=async()=>{
+ await loadChats();
+ if(selected)await loadMessages();
+};
+
+$("profileToggle").onclick=()=>
+ $("rightPanel").classList.toggle("open");
+
+/* СОХРАНЕНИЕ ДАННЫХ КЛИЕНТА */
 $("saveClient").onclick=async()=>{
  if(!selected)return;
+
+ const selectedId=selected.id;
+
  const {error}=await db.from("telegram_chats").update({
   display_name:$("clientEditName").value.trim(),
   telegram_username:$("clientEditUsername").value.trim().replace(/^@/,""),
   phone:$("clientEditPhone").value.trim(),
   notes:$("clientNotes").value.trim()
- }).eq("id",selected.id);
- if(error){toast(error.message);return}
- await loadChats();selected=chats.find(c=>c.id===selected.id);
+ }).eq("id",selectedId);
+
+ if(error){
+  toast(error.message);
+  return;
+ }
+
+ await loadChats();
+ selected=chats.find(c=>c.id===selectedId)||null;
  toast("Данные клиента сохранены");
 };
+
+/* ДОБАВЛЕНИЕ КОНТАКТА */
 $("addContact").onclick=async()=>{
- const name=prompt("Имя клиента:");if(!name)return;
+ const name=prompt("Имя клиента:");
+ if(!name)return;
+
  const username=prompt("Telegram username:")||"";
  const phone=prompt("Телефон:")||"";
  const chatid=prompt("Telegram chat ID (для реального диалога):");
- if(!chatid){toast("Без Telegram chat ID диалог создать нельзя");return}
+
+ if(!chatid){
+  toast("Без Telegram chat ID диалог создать нельзя");
+  return;
+ }
+
  const {error}=await db.from("telegram_chats").insert({
-  user_id:user.id,telegram_chat_id:chatid,
-  display_name:name,telegram_username:username.replace(/^@/,"")||null,
+  user_id:user.id,
+  telegram_chat_id:chatid,
+  display_name:name,
+  telegram_username:username.replace(/^@/,"")||null,
   phone:phone||null
  });
- if(error){toast(error.message);return}
- await loadChats();toast("Контакт добавлен");
+
+ if(error){
+  toast(error.message);
+  return;
+ }
+
+ await loadChats();
+ toast("Контакт добавлен");
 };
+
+/* ПОИСК КОНТАКТОВ */
 $("contactSearch").oninput=()=>{
  const q=$("contactSearch").value.toLowerCase();
+
  $("contactResults").innerHTML=chats.filter(c=>
-  [c.display_name,c.telegram_username,c.phone].join(" ").toLowerCase().includes(q)
- ).map(c=>`<div class="card"><b>${escapeHTML(c.display_name||"Без имени")}</b>
- <p>@${escapeHTML(c.telegram_username||"")} · ${escapeHTML(c.phone||"")}</p>
- <button class="btn" data-open="${escapeHTML(c.id)}">Открыть диалог</button></div>`).join("");
+  [c.display_name,c.telegram_username,c.phone]
+   .join(" ").toLowerCase().includes(q)
+ ).map(c=>`
+  <div class="card">
+   <b>${escapeHTML(c.display_name||"Без имени")}</b>
+   <p>@${escapeHTML(c.telegram_username||"")} · ${escapeHTML(c.phone||"")}</p>
+   <button class="btn" data-open="${escapeHTML(c.id)}">Открыть диалог</button>
+  </div>
+ `).join("");
+
  document.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>{
-  switchPage("chats");selectChat(b.dataset.open);
+  switchPage("chats");
+  selectChat(b.dataset.open);
  });
 };
+
+/* ПЕРЕКЛЮЧЕНИЕ СТРАНИЦ */
 function switchPage(name){
  document.querySelectorAll(".navbtn[data-page]").forEach(b=>
-  b.classList.toggle("active",b.dataset.page===name));
+  b.classList.toggle("active",b.dataset.page===name)
+ );
+
  $("listTitle").textContent=({
-  chats:"Сообщения",contacts:"Контакты",bot:"Бот",
-  premium:"Premium",profile:"Профиль",settings:"Настройки"
+  chats:"Сообщения",
+  contacts:"Контакты",
+  bot:"Бот",
+  premium:"Premium",
+  profile:"Профиль",
+  settings:"Настройки"
  })[name];
+
  $("workspace").style.display=name==="chats"?"flex":"none";
- document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));
+
+ document.querySelectorAll(".page").forEach(p=>
+  p.classList.remove("active")
+ );
+
  if(name!=="chats")$("page-"+name).classList.add("active");
 }
+
 document.querySelectorAll(".navbtn[data-page]").forEach(b=>
- b.onclick=()=>switchPage(b.dataset.page));
+ b.onclick=()=>switchPage(b.dataset.page)
+);
+
+/* ИЗМЕНЕНИЕ ПАРОЛЯ ИЗ НАСТРОЕК */
 $("changePassword").onclick=async()=>{
  const password=prompt("Новый пароль (не менее 6 символов):");
  if(!password)return;
- if(password.length<6){toast("Пароль слишком короткий");return}
- const {error}=await db.auth.updateUser({password});
- toast(error?error.message:"Пароль изменён");
+
+ if(password.length<6){
+  toast("Пароль слишком короткий");
+  return;
+ }
+
+ try{
+  const {error}=await db.auth.updateUser({password});
+  if(error)throw error;
+  toast("Пароль изменён");
+ }catch(error){
+  toast("Ошибка: "+error.message);
+ }
 };
+
+/* ТЕМА */
 let light=false;
+
 $("themeToggle").onclick=()=>{
  light=!light;
  document.documentElement.style.setProperty("--bg",light?"#e8edf2":"#17212b");
@@ -562,18 +909,74 @@ $("themeToggle").onclick=()=>{
  document.documentElement.style.setProperty("--text",light?"#17212b":"#f5f7fa");
  toast("Тема переключена");
 };
-db.auth.onAuthStateChange((event)=>{
- if(event==="PASSWORD_RECOVERY"){
-  const p=prompt("Введи новый пароль:");
-  if(p&&p.length>=6)db.auth.updateUser({password:p});
+
+/* СОБЫТИЯ АВТОРИЗАЦИИ И ВОССТАНОВЛЕНИЯ */
+function installAuthListener(){
+ db.auth.onAuthStateChange((event,session)=>{
+  if(event==="PASSWORD_RECOVERY"){
+   setTimeout(async()=>{
+    const newPassword=prompt("Введи новый пароль (минимум 6 символов):");
+
+    if(!newPassword){
+     toast("Изменение пароля отменено");
+     return;
+    }
+
+    if(newPassword.length<6){
+     toast("Пароль должен содержать минимум 6 символов");
+     return;
+    }
+
+    try{
+     const {error}=await db.auth.updateUser({password:newPassword});
+     if(error)throw error;
+
+     alert("Пароль успешно изменён. Теперь войди в аккаунт.");
+     await db.auth.signOut();
+     location.href=location.origin+location.pathname;
+    }catch(error){
+     alert("Не удалось изменить пароль: "+error.message);
+    }
+   },300);
+  }
+ });
+}
+
+/* REALTIME */
+function installRealtime(){
+ try{
+  db.channel("talk-live")
+   .on("postgres_changes",{
+    event:"*",
+    schema:"public",
+    table:"telegram_messages"
+   },()=>{
+    if(selected)loadMessages();
+    loadChats();
+   })
+   .subscribe();
+ }catch(error){
+  console.warn("Realtime:",error.message);
  }
-});
-db.channel("talk-live")
-.on("postgres_changes",{event:"*",schema:"public",table:"telegram_messages"},()=>{
- if(selected)loadMessages();loadChats();
-}).subscribe();
-setInterval(()=>{if(user){loadChats();if(selected)loadMessages()}},25000);
-init();
+}
+
+/* АВТООБНОВЛЕНИЕ */
+setInterval(()=>{
+ if(user){
+  loadChats();
+  if(selected)loadMessages();
+ }
+},25000);
+
+/* ЗАПУСК */
+(async()=>{
+ await init();
+
+ if(db){
+  installAuthListener();
+  installRealtime();
+ }
+})();
 </script>
 </body>
 </html>
