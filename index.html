@@ -297,7 +297,7 @@ display:none;z-index:10}
 <script>
 "use strict";
 
-const URL="https://hrifijpwkprxczsgmboz.supabase.co";
+const SUPABASE_URL="https://hrifijpwkprxczsgmboz.supabase.co";
 const KEY="sb_publishable_jLfiVRjJV5OAM2pkzA-D_Q_WfPuhPmv";
 
 const $=id=>document.getElementById(id);
@@ -334,7 +334,7 @@ async function init(){
    return;
   }
 
-  db=window.supabase.createClient(URL,KEY,{
+  db=window.supabase.createClient(SUPABASE_URL,KEY,{
    auth:{
     persistSession:true,
     autoRefreshToken:true,
@@ -342,6 +342,8 @@ async function init(){
     flowType:"pkce"
    }
   });
+
+  installAuthListener();
 
   const {data,error}=await db.auth.getSession();
   if(error)throw error;
@@ -424,7 +426,7 @@ $("reset").addEventListener("click",async()=>{
 
   if(error)throw error;
 
-  authMessage("Если адрес зарегистрирован, письмо для восстановления отправлено. Проверь входящие и папку «Спам».");
+  authMessage("Если адрес зарегистрирован, письмо отправлено. Проверь входящие и папку «Спам».");
  }catch(error){
   authMessage("Ошибка восстановления: "+(error.message||String(error)));
  }finally{
@@ -444,7 +446,7 @@ $("logout").onclick=async()=>{
  location.reload();
 };
 
-/* ВХОД В CRM ПОСЛЕ УСПЕШНОЙ АВТОРИЗАЦИИ */
+/* ВХОД В CRM */
 async function enter(u){
  if(entering)return;
  entering=true;
@@ -464,13 +466,6 @@ async function enter(u){
  }finally{
   entering=false;
  }
-}
-
-/* ОБРАБОТКА ССЫЛКИ ВОССТАНОВЛЕНИЯ */
-dbReadyRecovery();
-
-function dbReadyRecovery(){
- // Слушатель устанавливается после создания Supabase-клиента в init().
 }
 
 /* ПРОФИЛЬ */
@@ -738,7 +733,7 @@ $("send").onclick=async()=>{
  $("send").disabled=true;
 
  try{
-  const r=await fetch(URL+"/functions/v1/send-telegram",{
+  const r=await fetch(SUPABASE_URL+"/functions/v1/send-telegram",{
    method:"POST",
    headers:{
     "Content-Type":"application/json",
@@ -880,7 +875,7 @@ document.querySelectorAll(".navbtn[data-page]").forEach(b=>
  b.onclick=()=>switchPage(b.dataset.page)
 );
 
-/* ИЗМЕНЕНИЕ ПАРОЛЯ ИЗ НАСТРОЕК */
+/* ИЗМЕНЕНИЕ ПАРОЛЯ */
 $("changePassword").onclick=async()=>{
  const password=prompt("Новый пароль (не менее 6 символов):");
  if(!password)return;
@@ -910,7 +905,7 @@ $("themeToggle").onclick=()=>{
  toast("Тема переключена");
 };
 
-/* СОБЫТИЯ АВТОРИЗАЦИИ И ВОССТАНОВЛЕНИЯ */
+/* АВТОРИЗАЦИЯ И ВОССТАНОВЛЕНИЕ ПАРОЛЯ */
 function installAuthListener(){
  db.auth.onAuthStateChange((event,session)=>{
   if(event==="PASSWORD_RECOVERY"){
@@ -973,7 +968,6 @@ setInterval(()=>{
  await init();
 
  if(db){
-  installAuthListener();
   installRealtime();
  }
 })();
