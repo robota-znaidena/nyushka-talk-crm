@@ -1,0 +1,469 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Нюшка релиз — TALK CRM</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root {
+  --bg:#0b1020; --panel:#141c30; --panel2:#1b2740;
+  --text:#edf2ff; --muted:#8e9bb5; --accent:#8b7cff;
+  --border:#293650; --danger:#ff647c; --green:#43d6a0;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:Arial,sans-serif}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer;border:0;border-radius:9px;padding:11px 15px;background:var(--accent);color:white;font-weight:700}
+button.secondary{background:var(--panel2);border:1px solid var(--border)}
+button.danger{background:#572333;color:#ffb5c1}
+input,select,textarea{width:100%;padding:12px;background:#0d1527;border:1px solid var(--border);border-radius:9px;color:var(--text);outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--accent)}
+textarea{min-height:90px;resize:vertical}
+label{display:block;color:var(--muted);font-size:13px;margin-bottom:7px}
+.field{margin-bottom:14px}
+.hidden{display:none!important}
+header{height:70px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 24px;background:#10182a}
+.brand{font-weight:800;font-size:18px;letter-spacing:.3px}
+.brand span{color:var(--accent)}
+main{max-width:1250px;margin:25px auto;padding:0 18px}
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:15px;padding:20px}
+.login-wrap{max-width:420px;margin:10vh auto}
+h1{font-size:25px;margin:0 0 8px}
+h2{font-size:18px;margin:0 0 18px}
+.muted{color:var(--muted)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:20px 0}
+.stat{background:var(--panel);border:1px solid var(--border);border-radius:13px;padding:18px}
+.stat strong{font-size:27px;display:block;margin-top:8px}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.toolbar input{flex:1;min-width:180px}
+.layout{display:grid;grid-template-columns:1.2fr .8fr;gap:16px}
+.contact-list{display:flex;flex-direction:column;gap:9px}
+.contact{background:#101a2d;border:1px solid var(--border);border-radius:11px;padding:14px;cursor:pointer}
+.contact:hover,.contact.active{border-color:var(--accent)}
+.contact-top{display:flex;justify-content:space-between;gap:10px}
+.contact-name{font-weight:700}
+.tag{font-size:11px;padding:5px 8px;border-radius:20px;background:#293650;color:#c8d1e5;white-space:nowrap}
+.contact-meta{font-size:12px;color:var(--muted);margin-top:8px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.empty{text-align:center;padding:35px 10px;color:var(--muted)}
+.activity{border-left:2px solid var(--accent);padding:2px 0 13px 13px;margin:12px 0}
+.activity small{color:var(--muted)}
+#notice{position:fixed;bottom:20px;right:20px;background:#202d47;padding:13px 18px;border-radius:10px;display:none;max-width:90vw;z-index:10}
+@media(max-width:800px){.layout{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}header{padding:0 14px}}
+@media(max-width:450px){.grid2{grid-template-columns:1fr}.stats{gap:8px}.stat{padding:12px}.stat strong{font-size:22px}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">НЮШКА <span>РЕЛИЗ</span> · TALK CRM</div>
+  <button id="logoutBtn" class="secondary hidden">Выйти</button>
+</header>
+
+<main>
+  <section id="loginScreen" class="login-wrap panel">
+    <h1>Вход в систему</h1>
+    <p class="muted">Авторизуйтесь, чтобы открыть рабочую CRM.</p>
+    <form id="loginForm">
+      <div class="field">
+        <label>Email</label>
+        <input id="email" type="email" required autocomplete="username" placeholder="Ваш email">
+      </div>
+      <div class="field">
+        <label>Пароль</label>
+        <input id="password" type="password" required autocomplete="current-password" placeholder="Ваш пароль">
+      </div>
+      <button type="submit" style="width:100%">Войти в CRM</button>
+    </form>
+    <p id="loginError" class="muted"></p>
+  </section>
+
+  <section id="appScreen" class="hidden">
+    <div>
+      <h1>Рабочая панель</h1>
+      <p class="muted">Управление контактами, задачами и историей взаимодействий.</p>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><span class="muted">Всего контактов</span><strong id="totalCount">0</strong></div>
+      <div class="stat"><span class="muted">Новые</span><strong id="newCount">0</strong></div>
+      <div class="stat"><span class="muted">В работе</span><strong id="workCount">0</strong></div>
+      <div class="stat"><span class="muted">Завершённые</span><strong id="doneCount">0</strong></div>
+    </div>
+
+    <div class="toolbar">
+      <input id="searchInput" placeholder="Поиск по имени или контакту...">
+      <select id="filterStatus" style="max-width:190px">
+        <option value="">Все статусы</option>
+        <option>Новый</option><option>В работе</option><option>Ожидание</option>
+        <option>Завершён</option><option>Не актуален</option>
+      </select>
+      <button id="addBtn">+ Добавить контакт</button>
+    </div>
+
+    <div class="layout">
+      <section class="panel">
+        <h2>Контактная база</h2>
+        <div id="contactList" class="contact-list">
+          <div class="empty">Загрузка...</div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div id="emptyDetails" class="empty">Выберите контакт или добавьте новый.</div>
+        <div id="details" class="hidden">
+          <h2 id="detailName">Контакт</h2>
+          <div id="detailInfo" class="muted"></div>
+          <div class="actions">
+            <button id="editBtn" class="secondary">Изменить</button>
+            <button id="deleteBtn" class="danger">Удалить</button>
+          </div>
+          <hr style="border:0;border-top:1px solid var(--border);margin:20px 0">
+          <h2>История взаимодействий</h2>
+          <div id="activityList"></div>
+          <form id="activityForm">
+            <div class="field">
+              <label>Тип взаимодействия</label>
+              <select id="activityType">
+                <option>Звонок</option><option>Сообщение</option>
+                <option>Встреча</option><option>Заметка</option><option>Другое</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Описание</label>
+              <textarea id="activityDescription" required placeholder="Что произошло?"></textarea>
+            </div>
+            <button type="submit">Добавить запись</button>
+          </form>
+        </div>
+      </section>
+    </div>
+  </section>
+</main>
+
+<div id="notice"></div>
+
+<div id="contactModal" class="hidden" style="position:fixed;inset:0;background:#000b;z-index:5;overflow:auto;padding:20px">
+  <div class="panel" style="max-width:550px;margin:5vh auto">
+    <h2 id="modalTitle">Новый контакт</h2>
+    <form id="contactForm">
+      <div class="field"><label>Имя / Название</label><input id="cName" required maxlength="150"></div>
+      <div class="field"><label>Телефон, email или другой контакт</label><input id="cContact" maxlength="200"></div>
+      <div class="grid2">
+        <div class="field"><label>Источник</label><input id="cSource" maxlength="150" placeholder="Например, сайт"></div>
+        <div class="field"><label>Статус</label>
+          <select id="cStatus">
+            <option>Новый</option><option>В работе</option><option>Ожидание</option>
+            <option>Завершён</option><option>Не актуален</option>
+          </select>
+        </div>
+      </div>
+      <div class="field"><label>Напоминание</label><input id="cReminder" type="datetime-local"></div>
+      <div class="field"><label>Заметки</label><textarea id="cNotes"></textarea></div>
+      <div class="actions">
+        <button type="submit">Сохранить</button>
+        <button type="button" id="cancelBtn" class="secondary">Отмена</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+const SUPABASE_URL = "https://hrifijpwkprxczsgmboz.supabase.co";
+const SUPABASE_KEY = "sb_publishable_jLfiVRjJV5OAM2pkz-A-D_Q_WfPuhPmv";
+
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let currentUser = null;
+let contacts = [];
+let selectedContact = null;
+let editingId = null;
+
+const $ = id => document.getElementById(id);
+
+function notice(message) {
+  const el = $("notice");
+  el.textContent = message;
+  el.style.display = "block";
+  clearTimeout(notice.timer);
+  notice.timer = setTimeout(() => el.style.display = "none", 3500);
+}
+
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, c => ({
+    "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
+  })[c]);
+}
+
+function localDateValue(value) {
+  if (!value) return "";
+  const d = new Date(value);
+  if (isNaN(d)) return "";
+  const offset = d.getTimezoneOffset();
+  return new Date(d.getTime() - offset * 60000).toISOString().slice(0,16);
+}
+
+function formatDate(value) {
+  if (!value) return "Не указано";
+  const d = new Date(value);
+  return isNaN(d) ? "Не указано" : d.toLocaleString("ru-RU");
+}
+
+function showApp(user) {
+  currentUser = user;
+  $("loginScreen").classList.add("hidden");
+  $("appScreen").classList.remove("hidden");
+  $("logoutBtn").classList.remove("hidden");
+  loadContacts();
+}
+
+function showLogin() {
+  currentUser = null;
+  selectedContact = null;
+  contacts = [];
+  $("appScreen").classList.add("hidden");
+  $("logoutBtn").classList.add("hidden");
+  $("loginScreen").classList.remove("hidden");
+}
+
+async function loadContacts() {
+  const { data, error } = await db.from("contacts")
+    .select("*").order("created_at", {ascending:false});
+
+  if (error) {
+    notice("Ошибка загрузки: " + error.message);
+    return;
+  }
+
+  contacts = data || [];
+  renderContacts();
+  renderStats();
+
+  if (selectedContact) {
+    const updated = contacts.find(c => c.id === selectedContact.id);
+    if (updated) selectContact(updated);
+    else clearDetails();
+  }
+}
+
+function renderStats() {
+  $("totalCount").textContent = contacts.length;
+  $("newCount").textContent = contacts.filter(c => c.status === "Новый").length;
+  $("workCount").textContent = contacts.filter(c => c.status === "В работе").length;
+  $("doneCount").textContent = contacts.filter(c => c.status === "Завершён").length;
+}
+
+function renderContacts() {
+  const query = $("searchInput").value.toLowerCase().trim();
+  const status = $("filterStatus").value;
+
+  const filtered = contacts.filter(c => {
+    const matches = (c.name + " " + (c.contact || "")).toLowerCase().includes(query);
+    return matches && (!status || c.status === status);
+  });
+
+  if (!filtered.length) {
+    $("contactList").innerHTML = '<div class="empty">Контакты не найдены.</div>';
+    return;
+  }
+
+  $("contactList").innerHTML = filtered.map(c => `
+    <div class="contact ${selectedContact?.id === c.id ? "active" : ""}" data-id="${c.id}">
+      <div class="contact-top">
+        <span class="contact-name">${escapeHTML(c.name)}</span>
+        <span class="tag">${escapeHTML(c.status || "Новый")}</span>
+      </div>
+      <div class="contact-meta">${escapeHTML(c.contact || "Контакт не указан")}</div>
+      ${c.reminder ? `<div class="contact-meta">Напоминание: ${escapeHTML(formatDate(c.reminder))}</div>` : ""}
+    </div>
+  `).join("");
+}
+
+function clearDetails() {
+  selectedContact = null;
+  $("details").classList.add("hidden");
+  $("emptyDetails").classList.remove("hidden");
+  renderContacts();
+}
+
+async function selectContact(contact) {
+  selectedContact = contact;
+  $("emptyDetails").classList.add("hidden");
+  $("details").classList.remove("hidden");
+  $("detailName").textContent = contact.name;
+  $("detailInfo").innerHTML = `
+    <p>Контакт: ${escapeHTML(contact.contact || "—")}</p>
+    <p>Источник: ${escapeHTML(contact.source || "—")}</p>
+    <p>Статус: ${escapeHTML(contact.status || "Новый")}</p>
+    <p>Напоминание: ${escapeHTML(formatDate(contact.reminder))}</p>
+    <p>Заметки: ${escapeHTML(contact.notes || "—")}</p>
+    <p>Создан: ${escapeHTML(formatDate(contact.created_at))}</p>
+  `;
+  renderContacts();
+  await loadActivities();
+}
+
+async function loadActivities() {
+  if (!selectedContact) return;
+  const { data, error } = await db.from("activities")
+    .select("*")
+    .eq("contact_id", selectedContact.id)
+    .order("created_at", {ascending:false});
+
+  if (error) {
+    $("activityList").innerHTML = '<p class="muted">Не удалось загрузить историю: ' + escapeHTML(error.message) + '</p>';
+    return;
+  }
+
+  $("activityList").innerHTML = data.length ? data.map(a => `
+    <div class="activity">
+      <strong>${escapeHTML(a.activity_type)}</strong>
+      <p>${escapeHTML(a.description)}</p>
+      <small>${escapeHTML(formatDate(a.created_at))}</small>
+    </div>
+  `).join("") : '<p class="muted">История пока пустая.</p>';
+}
+
+function openModal(contact = null) {
+  editingId = contact?.id || null;
+  $("modalTitle").textContent = editingId ? "Изменить контакт" : "Новый контакт";
+  $("cName").value = contact?.name || "";
+  $("cContact").value = contact?.contact || "";
+  $("cSource").value = contact?.source || "";
+  $("cStatus").value = contact?.status || "Новый";
+  $("cReminder").value = localDateValue(contact?.reminder);
+  $("cNotes").value = contact?.notes || "";
+  $("contactModal").classList.remove("hidden");
+}
+
+function closeModal() {
+  $("contactModal").classList.add("hidden");
+  $("contactForm").reset();
+  editingId = null;
+}
+
+$("loginForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  $("loginError").textContent = "Выполняется вход...";
+  const { error } = await db.auth.signInWithPassword({
+    email: $("email").value.trim(),
+    password: $("password").value
+  });
+  if (error) $("loginError").textContent = error.message;
+});
+
+$("logoutBtn").addEventListener("click", async () => {
+  const { error } = await db.auth.signOut();
+  if (error) notice(error.message);
+});
+
+$("addBtn").addEventListener("click", () => openModal());
+$("cancelBtn").addEventListener("click", closeModal);
+
+$("contactModal").addEventListener("click", e => {
+  if (e.target === $("contactModal")) closeModal();
+});
+
+$("contactForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  if (!currentUser) return;
+
+  const payload = {
+    user_id: currentUser.id,
+    name: $("cName").value.trim(),
+    contact: $("cContact").value.trim(),
+    source: $("cSource").value.trim(),
+    status: $("cStatus").value,
+    reminder: $("cReminder").value ? new Date($("cReminder").value).toISOString() : null,
+    notes: $("cNotes").value.trim(),
+    updated_at: new Date().toISOString()
+  };
+
+  const result = editingId
+    ? await db.from("contacts").update(payload).eq("id", editingId).select().single()
+    : await db.from("contacts").insert(payload).select().single();
+
+  if (result.error) {
+    notice("Не удалось сохранить: " + result.error.message);
+    return;
+  }
+
+  closeModal();
+  notice(editingId ? "Контакт обновлён." : "Контакт добавлен.");
+  selectedContact = result.data;
+  await loadContacts();
+});
+
+$("contactList").addEventListener("click", e => {
+  const card = e.target.closest(".contact");
+  if (!card) return;
+  const contact = contacts.find(c => c.id === card.dataset.id);
+  if (contact) selectContact(contact);
+});
+
+$("editBtn").addEventListener("click", () => {
+  if (selectedContact) openModal(selectedContact);
+});
+
+$("deleteBtn").addEventListener("click", async () => {
+  if (!selectedContact) return;
+  if (!confirm("Точно удалить этот контакт и его историю?")) return;
+
+  const { error } = await db.from("contacts").delete().eq("id", selectedContact.id);
+  if (error) {
+    notice("Ошибка удаления: " + error.message);
+    return;
+  }
+
+  clearDetails();
+  await loadContacts();
+  notice("Контакт удалён.");
+});
+
+$("activityForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  if (!currentUser || !selectedContact) return;
+
+  const description = $("activityDescription").value.trim();
+  if (!description) return;
+
+  const { error } = await db.from("activities").insert({
+    user_id: currentUser.id,
+    contact_id: selectedContact.id,
+    activity_type: $("activityType").value,
+    description
+  });
+
+  if (error) {
+    notice("Не удалось добавить запись: " + error.message);
+    return;
+  }
+
+  $("activityDescription").value = "";
+  await loadActivities();
+  notice("Запись добавлена.");
+});
+
+$("searchInput").addEventListener("input", renderContacts);
+$("filterStatus").addEventListener("change", renderContacts);
+
+db.auth.onAuthStateChange((event, session) => {
+  if (session?.user) showApp(session.user);
+  else showLogin();
+});
+
+(async () => {
+  const { data, error } = await db.auth.getSession();
+  if (error) {
+    $("loginError").textContent = error.message;
+    return;
+  }
+  if (data.session?.user) showApp(data.session.user);
+  else showLogin();
+})();
+</script>
+</body>
+</html>
