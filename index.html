@@ -3,521 +3,374 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Нюшка релиз — TALK CRM</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>НЮШКА РЕЛИЗ — TALK CRM</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-:root{--bg:#0b1020;--panel:#141c30;--panel2:#1b2740;--text:#edf2ff;--muted:#8e9bb5;--accent:#8b7cff;--border:#293650}
+:root{
+ --bg:#101318;--panel:#171c24;--panel2:#202733;
+ --border:#2a3442;--text:#edf2f8;--muted:#8996a8;
+ --accent:#3999ed;--green:#39b980;
+}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font-family:Arial,sans-serif}
-button,input,select,textarea{font:inherit}
-button{cursor:pointer;border:0;border-radius:9px;padding:12px 16px;background:var(--accent);color:white;font-weight:bold}
-button.secondary{background:var(--panel2);border:1px solid var(--border)}
-button.danger{background:#572333;color:#ffb5c1}
-button:disabled{opacity:.5}
-input,select,textarea{width:100%;padding:12px;background:#0d1527;border:1px solid var(--border);border-radius:9px;color:var(--text)}
-textarea{min-height:90px;resize:vertical}
-label{display:block;color:var(--muted);font-size:13px;margin-bottom:7px}
-.field{margin-bottom:14px}
-.hidden{display:none!important}
-header{height:70px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 24px;background:#10182a}
-.brand{font-weight:800;font-size:18px}
-.brand span{color:var(--accent)}
-main{max-width:1250px;margin:25px auto;padding:0 18px}
-.panel{background:var(--panel);border:1px solid var(--border);border-radius:15px;padding:20px}
-.login-wrap{max-width:430px;margin:8vh auto}
-h1{font-size:25px;margin:0 0 8px}
-h2{font-size:18px;margin:0 0 18px}
-.muted{color:var(--muted)}
-.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:20px 0}
-.stat{background:var(--panel);border:1px solid var(--border);border-radius:13px;padding:18px}
-.stat strong{font-size:27px;display:block;margin-top:8px}
-.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
-.toolbar input{flex:1;min-width:180px}
-.layout{display:grid;grid-template-columns:1.2fr .8fr;gap:16px}
-.contact-list{display:flex;flex-direction:column;gap:9px}
-.contact{background:#101a2d;border:1px solid var(--border);border-radius:11px;padding:14px;cursor:pointer}
-.contact:hover,.contact.active{border-color:var(--accent)}
-.contact-top{display:flex;justify-content:space-between;gap:10px}
-.contact-name{font-weight:bold}
-.tag{font-size:11px;padding:5px 8px;border-radius:20px;background:#293650;color:#c8d1e5}
-.contact-meta{font-size:12px;color:var(--muted);margin-top:8px}
-.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.empty{text-align:center;padding:35px 10px;color:var(--muted)}
-.activity{border-left:2px solid var(--accent);padding:2px 0 13px 13px;margin:12px 0}
-.activity small{color:var(--muted)}
-hr{border:0;border-top:1px solid var(--border);margin:20px 0}
-#notice{position:fixed;bottom:20px;right:20px;background:#202d47;padding:14px 18px;border-radius:10px;display:none;max-width:90vw;z-index:20}
-@media(max-width:800px){.layout{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}header{padding:0 14px}}
-@media(max-width:450px){.grid2{grid-template-columns:1fr}.stat{padding:12px}.stat strong{font-size:22px}}
+body{margin:0;background:var(--bg);color:var(--text);
+font-family:Arial,sans-serif;height:100vh;overflow:hidden}
+button,input,textarea{font:inherit}
+button{cursor:pointer}
+#login{height:100vh;display:flex;align-items:center;
+justify-content:center;padding:20px}
+.loginbox{width:100%;max-width:390px;background:var(--panel);
+padding:30px;border:1px solid var(--border);border-radius:16px}
+.logo{font-size:23px;font-weight:bold;margin-bottom:8px}
+.subtitle{color:var(--muted);font-size:13px;margin-bottom:25px}
+input,textarea{background:#10151d;color:var(--text);
+border:1px solid var(--border);border-radius:9px;padding:12px;
+width:100%;outline:none}
+input:focus,textarea:focus{border-color:var(--accent)}
+.field{margin:12px 0}
+.btn{background:var(--accent);color:white;border:0;
+border-radius:9px;padding:12px 16px;font-weight:bold}
+.btn.secondary{background:var(--panel2);border:1px solid var(--border)}
+.btn.danger{background:#a83e48}
+.full{width:100%}
+.small{font-size:12px;color:var(--muted)}
+#app{display:none;height:100vh;grid-template-columns:310px 1fr 280px}
+.sidebar{background:var(--panel);border-right:1px solid var(--border);
+display:flex;flex-direction:column;min-width:0}
+.top{padding:17px;border-bottom:1px solid var(--border)}
+.topline{display:flex;align-items:center;justify-content:space-between;
+margin-bottom:15px}
+.brand{font-weight:bold;font-size:17px}
+.search{margin-bottom:10px}
+.chatlist{overflow:auto;flex:1}
+.chat{padding:14px 16px;border-bottom:1px solid #252d38;
+cursor:pointer;display:flex;gap:10px}
+.chat:hover,.chat.active{background:var(--panel2)}
+.avatar{width:42px;height:42px;flex-shrink:0;border-radius:50%;
+background:#294d70;display:grid;place-items:center;font-weight:bold}
+.chatinfo{min-width:0;flex:1}
+.chatname{font-weight:bold;display:flex;justify-content:space-between;gap:5px}
+.preview{font-size:12px;color:var(--muted);margin-top:6px;
+overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.center{display:flex;flex-direction:column;min-width:0}
+.chatheader{height:66px;padding:12px 18px;
+border-bottom:1px solid var(--border);display:flex;
+align-items:center;justify-content:space-between}
+.chatbody{flex:1;overflow:auto;padding:20px;
+background:linear-gradient(#111720,#10151c)}
+.empty{margin:auto;text-align:center;color:var(--muted);padding:25px}
+.message{max-width:75%;padding:11px 14px;border-radius:12px;
+margin:8px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.incoming{background:#252e3a}
+.outgoing{background:#174e78;margin-left:auto}
+.msgtime{text-align:right;font-size:10px;color:#aab6c4;margin-top:5px}
+.composer{padding:14px;border-top:1px solid var(--border);
+display:flex;gap:10px;align-items:center}
+.composer textarea{height:48px;resize:none}
+.right{background:var(--panel);border-left:1px solid var(--border);
+padding:20px;overflow:auto}
+.profile{text-align:center;padding:15px 0}
+.profile .avatar{width:76px;height:76px;margin:auto;font-size:24px}
+.profile h3{margin:12px 0 5px}
+.section{border-top:1px solid var(--border);padding:16px 0}
+.section h4{margin:0 0 12px}
+.section label{font-size:12px;color:var(--muted);display:block;margin:10px 0 5px}
+.badge{font-size:10px;background:#285b43;color:#9af0bd;
+padding:4px 7px;border-radius:20px}
+.footer{padding:12px;border-top:1px solid var(--border)}
+.notice{padding:10px;border-radius:8px;background:#26394c;
+font-size:12px;color:#b8d9f5;margin:10px 0}
+@media(max-width:900px){
+ #app{grid-template-columns:260px 1fr}
+ .right{display:none}
+}
+@media(max-width:600px){
+ #app{grid-template-columns:1fr}
+ .sidebar{display:none}
+ .sidebar.mobile-show{display:flex}
+ .center{display:flex}
+}
 </style>
 </head>
 <body>
 
-<header>
-<div class="brand">НЮШКА <span>РЕЛИЗ</span> · TALK CRM</div>
-<button id="logoutBtn" class="secondary hidden" type="button">Выйти</button>
-</header>
-
-<main>
-
-<section id="loginScreen" class="login-wrap panel">
-<h1>Вход в систему</h1>
-<p class="muted">Авторизуйтесь, чтобы открыть CRM.</p>
-
-<form id="loginForm">
-<div class="field">
-<label>Email</label>
-<input id="email" type="email" required autocomplete="username" placeholder="Ваш email">
-</div>
-<div class="field">
-<label>Пароль</label>
-<input id="password" type="password" required autocomplete="current-password" placeholder="Ваш пароль">
-</div>
-<button id="loginBtn" style="width:100%">Войти в CRM</button>
-</form>
-
-<p id="loginError" class="muted"></p>
-
-<button id="forgotBtn" class="secondary" type="button" style="width:100%">Забыли пароль?</button>
-
-<div id="forgotBox" class="hidden" style="margin-top:20px">
-<h2>Восстановление пароля</h2>
-<p class="muted">Укажите email аккаунта. Мы отправим ссылку для создания нового пароля.</p>
-<div class="field">
-<label>Email</label>
-<input id="recoveryEmail" type="email" placeholder="Ваш email">
-</div>
-<button id="sendRecoveryBtn" type="button" style="width:100%">Отправить ссылку</button>
-<button id="backLoginBtn" class="secondary" type="button" style="width:100%;margin-top:8px">Назад</button>
-</div>
-</section>
-
-<section id="resetScreen" class="login-wrap panel hidden">
-<h1>Новый пароль</h1>
-<p class="muted">Придумайте новый пароль для входа.</p>
-<form id="resetForm">
-<div class="field">
-<label>Новый пароль</label>
-<input id="newPassword" type="password" minlength="8" required autocomplete="new-password" placeholder="Минимум 8 символов">
-</div>
-<div class="field">
-<label>Повторите пароль</label>
-<input id="confirmPassword" type="password" minlength="8" required autocomplete="new-password">
-</div>
-<button id="savePasswordBtn" style="width:100%">Сохранить новый пароль</button>
-</form>
-<p id="resetError" class="muted"></p>
-</section>
-
-<section id="appScreen" class="hidden">
-<h1>Рабочая панель</h1>
-<p class="muted">Управление контактами и историей взаимодействий.</p>
-
-<div class="stats">
-<div class="stat"><span class="muted">Всего контактов</span><strong id="totalCount">0</strong></div>
-<div class="stat"><span class="muted">Новые</span><strong id="newCount">0</strong></div>
-<div class="stat"><span class="muted">В работе</span><strong id="workCount">0</strong></div>
-<div class="stat"><span class="muted">Завершённые</span><strong id="doneCount">0</strong></div>
+<div id="login">
+ <div class="loginbox">
+  <div class="logo">НЮШКА РЕЛИЗ</div>
+  <div class="subtitle">TALK CRM · Панель управления</div>
+  <form id="loginForm">
+   <div class="field"><input id="email" type="email" placeholder="Электронная почта" required></div>
+   <div class="field"><input id="password" type="password" placeholder="Пароль" required></div>
+   <button class="btn full" type="submit">Войти в CRM</button>
+  </form>
+  <p><button id="forgot" class="btn secondary full">Восстановить пароль</button></p>
+  <div id="loginStatus" class="small"></div>
+ </div>
 </div>
 
-<div class="toolbar">
-<input id="searchInput" placeholder="Поиск по имени или контакту...">
-<select id="filterStatus" style="max-width:190px">
-<option value="">Все статусы</option>
-<option>Новый</option><option>В работе</option><option>Ожидание</option><option>Завершён</option><option>Не актуален</option>
-</select>
-<button id="addBtn">+ Добавить контакт</button>
-</div>
+<div id="app">
+ <aside class="sidebar" id="sidebar">
+  <div class="top">
+   <div class="topline">
+    <div class="brand">НЮШКА РЕЛИЗ</div>
+    <button class="btn secondary" id="refresh">↻</button>
+   </div>
+   <input class="search" id="search" placeholder="Поиск: имя, @username, телефон">
+   <button class="btn full" id="newContact">+ Новый контакт</button>
+  </div>
+  <div class="chatlist" id="chatList"></div>
+  <div class="footer">
+   <div class="small" id="accountLabel"></div>
+   <button class="btn secondary full" id="logout" style="margin-top:9px">Выйти</button>
+  </div>
+ </aside>
 
-<div class="layout">
-<section class="panel">
-<h2>Контактная база</h2>
-<div id="contactList" class="contact-list"><div class="empty">Загрузка...</div></div>
-</section>
+ <main class="center">
+  <div class="chatheader">
+   <div>
+    <strong id="headerName">Выберите диалог</strong>
+    <div class="small" id="headerStatus">TALK CRM</div>
+   </div>
+   <button class="btn secondary" id="showContacts">Контакты</button>
+  </div>
+  <div class="chatbody" id="messages">
+   <div class="empty">Выберите контакт слева или добавьте нового.</div>
+  </div>
+  <div class="composer">
+   <textarea id="messageInput" placeholder="Напишите сообщение..." disabled></textarea>
+   <button class="btn" id="send" disabled>Отправить</button>
+  </div>
+ </main>
 
-<section class="panel">
-<div id="emptyDetails" class="empty">Выберите контакт или добавьте новый.</div>
-<div id="details" class="hidden">
-<h2 id="detailName">Контакт</h2>
-<div id="detailInfo" class="muted"></div>
-<div class="actions">
-<button id="editBtn" class="secondary">Изменить</button>
-<button id="deleteBtn" class="danger">Удалить</button>
+ <aside class="right">
+  <div class="profile">
+   <div class="avatar" id="profileAvatar">?</div>
+   <h3 id="profileName">Клиент</h3>
+   <div class="small" id="profileUsername">Не выбран</div>
+  </div>
+  <div class="section">
+   <h4>Информация</h4>
+   <label>Имя</label><input id="editName" placeholder="Имя клиента">
+   <label>Telegram username</label><input id="editUsername" placeholder="@username">
+   <label>Телефон</label><input id="editPhone" placeholder="+380...">
+   <label>Заметки</label><textarea id="editNotes" rows="5" placeholder="Информация о клиенте"></textarea>
+   <button class="btn full" id="saveProfile" style="margin-top:12px">Сохранить профиль</button>
+  </div>
+  <div class="section">
+   <h4>Автоматизация</h4>
+   <div class="notice">Автоматические ответы будут работать после подключения серверного ИИ-модуля.</div>
+   <button class="btn secondary full" id="automation">Включить / выключить</button>
+   <div class="small" id="automationStatus" style="margin-top:8px">Выключена</div>
+  </div>
+ </aside>
 </div>
-<hr>
-<h2>История взаимодействий</h2>
-<div id="activityList"></div>
-<form id="activityForm">
-<div class="field">
-<label>Тип взаимодействия</label>
-<select id="activityType">
-<option>Звонок</option><option>Сообщение</option><option>Встреча</option><option>Заметка</option><option>Другое</option>
-</select>
-</div>
-<div class="field">
-<label>Описание</label>
-<textarea id="activityDescription" required placeholder="Что произошло?"></textarea>
-</div>
-<button>Добавить запись</button>
-</form>
-</div>
-</section>
-</div>
-</section>
-</main>
-
-<div id="contactModal" class="hidden" style="position:fixed;inset:0;background:#000b;z-index:10;overflow:auto;padding:20px">
-<div class="panel" style="max-width:550px;margin:5vh auto">
-<h2 id="modalTitle">Новый контакт</h2>
-<form id="contactForm">
-<div class="field"><label>Имя / Название</label><input id="cName" required maxlength="150"></div>
-<div class="field"><label>Телефон, email или другой контакт</label><input id="cContact" maxlength="200"></div>
-<div class="grid2">
-<div class="field"><label>Источник</label><input id="cSource" maxlength="150"></div>
-<div class="field"><label>Статус</label>
-<select id="cStatus"><option>Новый</option><option>В работе</option><option>Ожидание</option><option>Завершён</option><option>Не актуален</option></select>
-</div>
-</div>
-<div class="field"><label>Напоминание</label><input id="cReminder" type="datetime-local"></div>
-<div class="field"><label>Заметки</label><textarea id="cNotes"></textarea></div>
-<div class="actions">
-<button>Сохранить</button>
-<button type="button" id="cancelBtn" class="secondary">Отмена</button>
-</div>
-</form>
-</div>
-</div>
-
-<div id="notice"></div>
 
 <script>
-"use strict";
-
 const SUPABASE_URL = "https://hrifijpwkprxczsgmboz.supabase.co";
 const SUPABASE_KEY = "sb_publishable_jLfiVRjJV5OAM2pkzA-D_Q_WfPuhPmv";
-const SITE_URL = "https://robota-znaidena.github.io/nyushka-talk-crm/";
 
 const db = window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+let user = null;
+let chats = [];
+let selected = null;
+let searchTimer = null;
 
-let currentUser=null;
-let contacts=[];
-let selectedContact=null;
-let editingId=null;
-let recoveryMode=false;
-let noticeTimer;
+const $ = id => document.getElementById(id);
+const esc = value => String(value ?? "").replace(/[&<>"']/g,
+ c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
-const $=id=>document.getElementById(id);
+function status(id,text){$(id).textContent=text}
 
-function notice(message){
- const el=$("notice");
- el.textContent=message;
- el.style.display="block";
- clearTimeout(noticeTimer);
- noticeTimer=setTimeout(()=>el.style.display="none",5000);
+async function start(){
+ const {data:{session},error}=await db.auth.getSession();
+ if(session) await openCRM(session.user);
 }
-
-function escapeHTML(value){
- return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+async function openCRM(currentUser){
+ user=currentUser;
+ $("login").style.display="none";
+ $("app").style.display="grid";
+ $("accountLabel").textContent=user.email || "Аккаунт";
+ await loadChats();
 }
-
-function formatDate(value){
- if(!value)return "Не указано";
- const d=new Date(value);
- return isNaN(d.getTime())?"Не указано":d.toLocaleString("ru-RU");
-}
-
-function localDateValue(value){
- if(!value)return "";
- const d=new Date(value);
- if(isNaN(d.getTime()))return "";
- return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);
-}
-
-function showLogin(){
- currentUser=null;
- selectedContact=null;
- contacts=[];
- $("appScreen").classList.add("hidden");
- $("resetScreen").classList.add("hidden");
- $("logoutBtn").classList.add("hidden");
- $("loginScreen").classList.remove("hidden");
-}
-
-function showReset(){
- recoveryMode=true;
- $("loginScreen").classList.add("hidden");
- $("appScreen").classList.add("hidden");
- $("logoutBtn").classList.add("hidden");
- $("resetScreen").classList.remove("hidden");
-}
-
-function showApp(user){
- currentUser=user;
- recoveryMode=false;
- $("loginScreen").classList.add("hidden");
- $("resetScreen").classList.add("hidden");
- $("appScreen").classList.remove("hidden");
- $("logoutBtn").classList.remove("hidden");
- loadContacts();
-}
-
-async function loadContacts(){
- const {data,error}=await db.from("contacts").select("*").order("created_at",{ascending:false});
- if(error){notice("Ошибка загрузки: "+error.message);return;}
- contacts=data||[];
- renderContacts();
- renderStats();
- if(selectedContact){
-  const updated=contacts.find(c=>c.id===selectedContact.id);
-  if(updated)await selectContact(updated);
-  else clearDetails();
- }
-}
-
-function renderStats(){
- $("totalCount").textContent=contacts.length;
- $("newCount").textContent=contacts.filter(c=>c.status==="Новый").length;
- $("workCount").textContent=contacts.filter(c=>c.status==="В работе").length;
- $("doneCount").textContent=contacts.filter(c=>c.status==="Завершён").length;
-}
-
-function renderContacts(){
- const q=$("searchInput").value.toLowerCase().trim();
- const status=$("filterStatus").value;
- const filtered=contacts.filter(c=>
-  (String(c.name||"")+" "+String(c.contact||"")).toLowerCase().includes(q)&&(!status||c.status===status)
- );
- if(!filtered.length){
-  $("contactList").innerHTML='<div class="empty">Контакты не найдены.</div>';
-  return;
- }
- $("contactList").innerHTML=filtered.map(c=>`
-  <div class="contact ${selectedContact?.id===c.id?"active":""}" data-id="${escapeHTML(c.id)}" tabindex="0">
-   <div class="contact-top"><span class="contact-name">${escapeHTML(c.name)}</span><span class="tag">${escapeHTML(c.status||"Новый")}</span></div>
-   <div class="contact-meta">${escapeHTML(c.contact||"Контакт не указан")}</div>
-   ${c.reminder?`<div class="contact-meta">Напоминание: ${escapeHTML(formatDate(c.reminder))}</div>`:""}
-  </div>`).join("");
-}
-
-function clearDetails(){
- selectedContact=null;
- $("details").classList.add("hidden");
- $("emptyDetails").classList.remove("hidden");
- renderContacts();
-}
-
-async function selectContact(contact){
- selectedContact=contact;
- $("emptyDetails").classList.add("hidden");
- $("details").classList.remove("hidden");
- $("detailName").textContent=contact.name;
- $("detailInfo").innerHTML=`
-  <p>Контакт: ${escapeHTML(contact.contact||"—")}</p>
-  <p>Источник: ${escapeHTML(contact.source||"—")}</p>
-  <p>Статус: ${escapeHTML(contact.status||"Новый")}</p>
-  <p>Напоминание: ${escapeHTML(formatDate(contact.reminder))}</p>
-  <p>Заметки: ${escapeHTML(contact.notes||"—")}</p>
-  <p>Создан: ${escapeHTML(formatDate(contact.created_at))}</p>`;
- renderContacts();
- await loadActivities();
-}
-
-async function loadActivities(){
- if(!selectedContact)return;
- const id=selectedContact.id;
- const {data,error}=await db.from("activities").select("*").eq("contact_id",id).order("created_at",{ascending:false});
- if(error){$("activityList").textContent="Ошибка загрузки истории: "+error.message;return;}
- if(!selectedContact||selectedContact.id!==id)return;
- $("activityList").innerHTML=data?.length?data.map(a=>`
-  <div class="activity"><strong>${escapeHTML(a.activity_type)}</strong><p>${escapeHTML(a.description)}</p><small>${escapeHTML(formatDate(a.created_at))}</small></div>`).join(""):'<p class="muted">История пока пустая.</p>';
-}
-
-function openModal(c=null){
- editingId=c?.id||null;
- $("modalTitle").textContent=editingId?"Изменить контакт":"Новый контакт";
- $("cName").value=c?.name||"";
- $("cContact").value=c?.contact||"";
- $("cSource").value=c?.source||"";
- $("cStatus").value=c?.status||"Новый";
- $("cReminder").value=localDateValue(c?.reminder);
- $("cNotes").value=c?.notes||"";
- $("contactModal").classList.remove("hidden");
-}
-
-function closeModal(){
- $("contactModal").classList.add("hidden");
- $("contactForm").reset();
- editingId=null;
-}
-
-/* ВХОД */
 $("loginForm").addEventListener("submit",async e=>{
  e.preventDefault();
- $("loginBtn").disabled=true;
- $("loginError").textContent="Выполняется вход...";
- const {error}=await db.auth.signInWithPassword({
-  email:$("email").value.trim(),
-  password:$("password").value
+ status("loginStatus","Проверяем данные...");
+ const {data,error}=await db.auth.signInWithPassword({
+  email:$("email").value.trim(),password:$("password").value
  });
- $("loginBtn").disabled=false;
- if(error)$("loginError").textContent=error.message;
+ if(error){status("loginStatus",error.message);return}
+ await openCRM(data.user);
 });
-
-/* ВОССТАНОВЛЕНИЕ ПАРОЛЯ */
-$("forgotBtn").addEventListener("click",()=>{
- $("forgotBox").classList.remove("hidden");
- $("recoveryEmail").value=$("email").value;
-});
-
-$("backLoginBtn").addEventListener("click",()=>{
- $("forgotBox").classList.add("hidden");
-});
-
-$("sendRecoveryBtn").addEventListener("click",async()=>{
- const email=$("recoveryEmail").value.trim();
- if(!email){notice("Введите email.");return;}
- $("sendRecoveryBtn").disabled=true;
- const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo:SITE_URL});
- $("sendRecoveryBtn").disabled=false;
- if(error){notice("Ошибка отправки: "+error.message);return;}
- notice("Если аккаунт существует, письмо отправлено. Проверьте также папку Спам.");
-});
-
-$("resetForm").addEventListener("submit",async e=>{
- e.preventDefault();
- const p=$("newPassword").value;
- const p2=$("confirmPassword").value;
- if(p.length<8){$("resetError").textContent="Пароль должен содержать минимум 8 символов.";return;}
- if(p!==p2){$("resetError").textContent="Пароли не совпадают.";return;}
- $("savePasswordBtn").disabled=true;
- $("resetError").textContent="Сохраняем пароль...";
- const {error}=await db.auth.updateUser({password:p});
- $("savePasswordBtn").disabled=false;
- if(error){$("resetError").textContent="Ошибка: "+error.message;return;}
- await db.auth.signOut();
- $("resetForm").reset();
- $("resetError").textContent="";
- showLogin();
- notice("Пароль изменён. Теперь войдите с новым паролем.");
-});
-
-/* ВЫХОД */
-$("logoutBtn").addEventListener("click",async()=>{
- const {error}=await db.auth.signOut();
- if(error)notice(error.message);
-});
-
-/* КОНТАКТЫ */
-$("addBtn").addEventListener("click",()=>openModal());
-$("cancelBtn").addEventListener("click",closeModal);
-$("contactModal").addEventListener("click",e=>{
- if(e.target===$("contactModal"))closeModal();
-});
-
-$("contactForm").addEventListener("submit",async e=>{
- e.preventDefault();
- if(!currentUser)return;
- const payload={
-  user_id:currentUser.id,
-  name:$("cName").value.trim(),
-  contact:$("cContact").value.trim(),
-  source:$("cSource").value.trim(),
-  status:$("cStatus").value,
-  reminder:$("cReminder").value?new Date($("cReminder").value).toISOString():null,
-  notes:$("cNotes").value.trim(),
-  updated_at:new Date().toISOString()
- };
- const wasEditing=!!editingId;
- const result=wasEditing
-  ?await db.from("contacts").update(payload).eq("id",editingId).select().single()
-  :await db.from("contacts").insert(payload).select().single();
- if(result.error){notice("Ошибка сохранения: "+result.error.message);return;}
- closeModal();
- selectedContact=result.data;
- await loadContacts();
- notice(wasEditing?"Контакт обновлён.":"Контакт добавлен.");
-});
-
-$("contactList").addEventListener("click",e=>{
- const card=e.target.closest(".contact");
- if(!card)return;
- const c=contacts.find(x=>x.id===card.dataset.id);
- if(c)selectContact(c);
-});
-
-$("contactList").addEventListener("keydown",e=>{
- if(e.key!=="Enter"&&e.key!==" ")return;
- const card=e.target.closest(".contact");
- if(!card)return;
- e.preventDefault();
- const c=contacts.find(x=>x.id===card.dataset.id);
- if(c)selectContact(c);
-});
-
-$("editBtn").addEventListener("click",()=>{
- if(selectedContact)openModal(selectedContact);
-});
-
-$("deleteBtn").addEventListener("click",async()=>{
- if(!selectedContact||!confirm("Точно удалить этот контакт?"))return;
- const id=selectedContact.id;
- const {error}=await db.from("contacts").delete().eq("id",id);
- if(error){notice("Ошибка удаления: "+error.message);return;}
- clearDetails();
- await loadContacts();
- notice("Контакт удалён.");
-});
-
-/* ИСТОРИЯ */
-$("activityForm").addEventListener("submit",async e=>{
- e.preventDefault();
- if(!currentUser||!selectedContact)return;
- const description=$("activityDescription").value.trim();
- if(!description)return;
- const {error}=await db.from("activities").insert({
-  user_id:currentUser.id,
-  contact_id:selectedContact.id,
-  activity_type:$("activityType").value,
-  description
+$("forgot").onclick=async()=>{
+ const email=$("email").value.trim();
+ if(!email){status("loginStatus","Сначала введи электронную почту.");return}
+ const {error}=await db.auth.resetPasswordForEmail(email,{
+  redirectTo:location.origin+location.pathname
  });
- if(error){notice("Ошибка: "+error.message);return;}
- $("activityDescription").value="";
- await loadActivities();
- notice("Запись добавлена.");
-});
-
-$("searchInput").addEventListener("input",renderContacts);
-$("filterStatus").addEventListener("change",renderContacts);
-
-/* ОБРАБОТКА ВОЗВРАТА ИЗ ПИСЬМА SUPABASE */
-let recoveryEventSeen=false;
-
+ status("loginStatus",error?error.message:"Ссылка восстановления отправлена на почту.");
+};
+$("logout").onclick=async()=>{
+ await db.auth.signOut();location.reload();
+};
 db.auth.onAuthStateChange((event,session)=>{
  if(event==="PASSWORD_RECOVERY"){
-  recoveryEventSeen=true;
-  showReset();
-  return;
+  const next=prompt("Введи новый пароль (минимум 6 символов):");
+  if(next && next.length>=6){
+   db.auth.updateUser({password:next}).then(({error})=>{
+    alert(error?error.message:"Пароль изменён.");
+   });
+  }
  }
- if(event==="SIGNED_OUT"){
-  if(recoveryMode)return;
-  showLogin();
-  return;
- }
- if(session?.user&&!recoveryMode)showApp(session.user);
 });
-
-(async()=>{
- const {data,error}=await db.auth.getSession();
- if(error){$("loginError").textContent="Ошибка авторизации: "+error.message;return;}
- if(recoveryEventSeen)return;
- if(data.session?.user){
-  showApp(data.session.user);
- }else{
-  showLogin();
+async function loadChats(){
+ const {data,error}=await db.from("telegram_chats")
+ .select("*").order("last_message_at",{ascending:false});
+ if(error){
+  $("chatList").innerHTML='<div class="empty">Ошибка загрузки: '+esc(error.message)+'</div>';
+  return;
  }
-})();
+ chats=data||[];
+ renderChats();
+}
+function renderChats(){
+ const q=$("search").value.trim().toLowerCase();
+ const filtered=chats.filter(c=>{
+  const all=[c.display_name,c.telegram_username,c.phone,c.last_message_text]
+   .join(" ").toLowerCase();
+  return all.includes(q);
+ });
+ $("chatList").innerHTML=filtered.map(c=>`
+  <div class="chat ${selected?.id===c.id?'active':''}" data-id="${esc(c.id)}">
+   <div class="avatar">${esc((c.display_name||"?").slice(0,1).toUpperCase())}</div>
+   <div class="chatinfo">
+    <div class="chatname">
+     <span>${esc(c.display_name||c.telegram_username||"Без имени")}</span>
+     ${c.unread_count?'<span class="badge">'+esc(c.unread_count)+'</span>':''}
+    </div>
+    <div class="preview">${esc(c.last_message_text||c.phone||"Нет сообщений")}</div>
+   </div>
+  </div>`).join("") || '<div class="empty">Контакты не найдены</div>';
+ document.querySelectorAll(".chat").forEach(el=>{
+  el.onclick=()=>selectChat(el.dataset.id);
+ });
+}
+$("search").addEventListener("input",renderChats);
+$("refresh").onclick=loadChats;
+
+async function selectChat(id){
+ selected=chats.find(c=>c.id===id);
+ if(!selected)return;
+ $("headerName").textContent=selected.display_name||"Без имени";
+ $("headerStatus").textContent=selected.telegram_username?"@"+selected.telegram_username:"Telegram";
+ $("messageInput").disabled=false;
+ $("send").disabled=false;
+ $("profileName").textContent=selected.display_name||"Клиент";
+ $("profileUsername").textContent=selected.telegram_username?"@"+selected.telegram_username:"";
+ $("profileAvatar").textContent=(selected.display_name||"?").slice(0,1).toUpperCase();
+ $("editName").value=selected.display_name||"";
+ $("editUsername").value=selected.telegram_username||"";
+ $("editPhone").value=selected.phone||"";
+ $("editNotes").value=selected.notes||"";
+ $("automationStatus").textContent=selected.automation_enabled?"Включена":"Выключена";
+ renderChats();
+ await loadMessages();
+}
+async function loadMessages(){
+ const {data,error}=await db.from("telegram_messages")
+ .select("*").eq("chat_id",selected.id)
+ .order("created_at",{ascending:true});
+ if(error){$("messages").innerHTML='<div class="empty">'+esc(error.message)+'</div>';return}
+ $("messages").innerHTML=(data||[]).map(m=>`
+  <div class="message ${m.direction==='outgoing'?'outgoing':'incoming'}">
+   ${esc(m.body)}
+   <div class="msgtime">${new Date(m.created_at).toLocaleString()}</div>
+  </div>`).join("")||'<div class="empty">История сообщений пока пуста</div>';
+ $("messages").scrollTop=$("messages").scrollHeight;
+}
+$("saveProfile").onclick=async()=>{
+ if(!selected)return;
+ const username=$("editUsername").value.trim().replace(/^@/,"");
+ const {error}=await db.from("telegram_chats").update({
+  display_name:$("editName").value.trim(),
+  telegram_username:username||null,
+  phone:$("editPhone").value.trim()||null,
+  notes:$("editNotes").value.trim(),
+  updated_at:new Date().toISOString()
+ }).eq("id",selected.id);
+ if(error){alert(error.message);return}
+ alert("Профиль сохранён.");
+ await loadChats();
+ selected=chats.find(c=>c.id===selected.id);
+};
+$("automation").onclick=async()=>{
+ if(!selected)return;
+ const enabled=!selected.automation_enabled;
+ const {error}=await db.from("telegram_chats")
+ .update({automation_enabled:enabled}).eq("id",selected.id);
+ if(error){alert(error.message);return}
+ selected.automation_enabled=enabled;
+ $("automationStatus").textContent=enabled?"Включена":"Выключена";
+};
+$("send").onclick=sendMessage;
+$("messageInput").addEventListener("keydown",e=>{
+ if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendMessage()}
+});
+async function sendMessage(){
+ if(!selected)return;
+ const body=$("messageInput").value.trim();
+ if(!body)return;
+ const button=$("send");
+ button.disabled=true;
+ try{
+  const {data:{session}}=await db.auth.getSession();
+  const response=await fetch(SUPABASE_URL+"/functions/v1/send-telegram",{
+   method:"POST",
+   headers:{
+    "Content-Type":"application/json",
+    "Authorization":"Bearer "+session.access_token,
+    "apikey":SUPABASE_KEY
+   },
+   body:JSON.stringify({chat_id:selected.id,text:body})
+  });
+  const result=await response.json();
+  if(!response.ok)throw new Error(result.error||"Ошибка отправки");
+  $("messageInput").value="";
+  await loadMessages();
+  await loadChats();
+ }catch(error){alert("Сообщение не отправлено: "+error.message)}
+ finally{button.disabled=false}
+}
+$("newContact").onclick=async()=>{
+ const name=prompt("Имя контакта:");
+ if(!name)return;
+ const username=prompt("Telegram username (без @), если известен:")||"";
+ const phone=prompt("Телефон, если известен:")||"";
+ const chatId=prompt("Telegram chat ID. Если его нет, оставь поле пустым:")||"";
+ if(!chatId){
+  alert("Для создания Telegram-диалога нужен chat ID. Контакт без Telegram-диалога пока нельзя использовать для отправки сообщений.");
+  return;
+ }
+ const {error}=await db.from("telegram_chats").insert({
+  user_id:user.id,
+  telegram_chat_id:chatId,
+  display_name:name,
+  telegram_username:username.replace(/^@/,"")||null,
+  phone:phone||null
+ });
+ if(error){alert(error.message);return}
+ await loadChats();
+};
+$("showContacts").onclick=()=>{
+ $("sidebar").classList.toggle("mobile-show");
+};
+db.channel("talk-crm-live")
+ .on("postgres_changes",{event:"*",schema:"public",table:"telegram_messages"},()=>{
+  if(selected)loadMessages();
+  loadChats();
+ }).subscribe();
+
+setInterval(()=>{if(user)loadChats()},20000);
+start();
 </script>
 </body>
 </html>
